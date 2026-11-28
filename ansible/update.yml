@@ -63,9 +63,11 @@
     azuracast_dev_ver: "{{ env_vars.AZURACAST_DEV_VER | default('main') }}"
 
   roles:
-    - role: "azuracast-config"
-
+    # supervisord is stopped first: azuracast-config deletes the temp directory, which fails
+    # ("Directory not empty") while running services and stations still write into it.
     - role: "supervisord"
+
+    - role: "azuracast-config"
 
     - role: "migrate"
 

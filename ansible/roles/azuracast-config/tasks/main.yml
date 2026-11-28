@@ -17,6 +17,10 @@
   file:
     path: "{{ tmp_base }}"
     state: absent
+  register: azuracast_config_clear_tmp
+  retries: 5
+  delay: 3
+  until: azuracast_config_clear_tmp is not failed
 
 - name: Clear www directory
   file:
