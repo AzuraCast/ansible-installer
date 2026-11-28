@@ -1,9 +1,13 @@
 ---
 
+# liquidsoap_upgrade_in_place (set by migrations): keep the existing opam switch and only upgrade
+# what the new Liquidsoap needs. A failed build then leaves the old Liquidsoap working, and the
+# dependencies that are already installed and proven are not replaced by newer ones.
 - name: Clear OPAM directory
   file:
     path: "{{ app_base }}/.opam"
     state: absent
+  when: not (liquidsoap_upgrade_in_place | default(false) | bool)
 
 - name: Download liblo
   get_url:
@@ -51,6 +55,24 @@
 
 - debug: msg={{ opam.stdout }}
   
+- name: Initialise OPAM
+  become: true
+  become_user: azuracast
+  environment:
+    OPAMYES: "1"
+    PATH: "/usr/local/bin:/usr/bin:/bin"
+  shell: "{{opam.stdout}} init -a"
+  when: not (liquidsoap_upgrade_in_place | default(false) | bool)
+
+- name: Refresh the OPAM package index
+  become: true
+  become_user: azuracast
+  environment:
+    OPAMYES: "1"
+    PATH: "/usr/local/bin:/usr/bin:/bin"
+  shell: "{{opam.stdout}} update"
+  when: liquidsoap_upgrade_in_place | default(false) | bool
+
 - name: Install ocaml and audio packages (This can take quite a while...)
   become: true
   become_user: azuracast
@@ -59,9 +81,14 @@
     PKG_CONFIG_PATH: "/usr/local/lib64/pkgconfig:/usr/local/lib/pkgconfig:/usr/lib64/pkgconfig:/usr/lib/pkgconfig"
     PATH: "/usr/local/bin:/usr/bin:/bin"
   shell: "{{item}}"
+  # conf-jack is pinned to 1: version 3 names pipewire-jack-audio-connection-kit-devel as the RHEL
+  # system package, which conflicts with the real JACK (jack-audio-connection-kit-devel) that
+  # ffmpeg.yml installs. opam then aborts, because it will not run yum non-interactively.
+  #
+  # The ffmpeg bindings are pinned to 1.3.1: Liquidsoap 2.4.6 does not compile against 1.2.8
+  # (Av.tell and Avutil.Options.ground are missing), although its opam file accepts 1.2.8.
   with_items:
-    - "{{opam.stdout}} init -a"
-    - "{{opam.stdout}} install -y -q magic dune pulseaudio ao ogg srt ssl tsdl-image tsdl-ttf graphics taglib conf-freetype tls-liquidsoap opus taglib lilv mad lame faad speex imagelib theora vorbis gd flac fdkaac cry samplerate soundtouch lo shine conf-ffmpeg ffmpeg ffmpeg-av  ffmpeg-avcodec ffmpeg-avdevice ffmpeg-avfilter ffmpeg-avutil bjack portaudio ladspa sqlite3 liquidsoap.2.4.0"
+    - "{{opam.stdout}} install -y -q magic dune pulseaudio ao ogg srt ssl tsdl-image tsdl-ttf graphics taglib conf-freetype tls-liquidsoap opus taglib lilv mad lame faad speex imagelib theora vorbis gd flac fdkaac cry samplerate soundtouch lo shine conf-ffmpeg ffmpeg.1.3.1 ffmpeg-av.1.3.1 ffmpeg-avcodec.1.3.1 ffmpeg-avdevice.1.3.1 ffmpeg-avfilter.1.3.1 ffmpeg-avutil.1.3.1 conf-jack.1 bjack portaudio ladspa sqlite3 liquidsoap.2.4.6"
 
 - shell: eval `{{opam.stdout}} config env` && echo $OPAM_SWITCH_PREFIX
   become: true
@@ -120,53 +147,9 @@
 - name: Build lsp-plugins-ladspa
   shell: "cd /tmp/ladspa-0.4.17 && autoreconf -i && ./configure --prefix=/usr --libdir=/usr/lib64 && make && sudo make install"
 
-- name: Create liquidsoap directory if it does not exist
-  ansible.builtin.file:
-    path: "{{app_base}}/liquidsoap"
-    state: directory
-    owner: azuracast
-    group: azuracast
-
-- name: Create liquidsoap directory if it does not exist
-  ansible.builtin.file:
-    path: "{{tmp_base}}/liquidsoap_cache"
-    state: directory
-    owner: azuracast
-    group: azuracast
-
-- name: Create liquidsoap directory if it does not exist
-  ansible.builtin.file:
-    path: "/tmp/liquidsoap_cache"
-    state: directory
-    owner: azuracast
-    group: azuracast
-
-- name: Write AzuraCast common liquidsoap config
-  template:
-    src: azuracast.liq.j2
-    dest: "{{ app_base }}/liquidsoap/azuracast.liq"
-    owner: azuracast
-    group: azuracast
-    mode: 0644
-    force: true
-
-- name: Write AzuraCast common liquidsoap config
-  template:
-    src: crossfade.liq.j2
-    dest: "{{ app_base }}/liquidsoap/crossfade.liq"
-    owner: azuracast
-    group: azuracast
-    mode: 0644
-    force: true
-
-- name: Write AzuraCast common liquidsoap config
-  template:
-    src: utilities.liq.j2
-    dest: "{{ app_base }}/liquidsoap/utilities.liq"
-    owner: azuracast
-    group: azuracast
-    mode: 0644
-    force: true
+- name: Install the shared Liquidsoap library
+  ansible.builtin.include_tasks:
+    file: "{{ playbook_dir }}/roles/azuracast-radio/tasks/liquidsoap_lib.yml"
 
 #  @TODO: Find out if and which is required in this meta package and port those packages to RHEL
 # - name: Install Optional Audio Plugins

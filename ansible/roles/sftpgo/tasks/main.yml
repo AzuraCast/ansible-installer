@@ -1,16 +1,7 @@
 ---
-- name: Add SFTPGo Repo
-  ansible.builtin.yum_repository:
-    name: sftpgo
-    description: SFTPGo Repo
-    baseurl: https://ftp.osuosl.org/pub/sftpgo/yum/{{ansible_architecture}}/
-    enabled: true
-    gpgcheck: no
-
 - name: Install SFTPGo
-  dnf:
-    name: "sftpgo"
-    state: present
+  ansible.builtin.include_tasks:
+    file: "{{ playbook_dir }}/roles/sftpgo/tasks/install.yml"
 
 - name: Configure SFTPGo
   template:
@@ -47,6 +38,19 @@
     owner: azuracast
     group: www-data
     mode: '0777'
+
+- name: Ensure sftpgo tmp directories exist at boot
+  copy:
+    dest: /etc/tmpfiles.d/sftpgo_azuracast.conf
+    owner: root
+    group: root
+    mode: '0644'
+    content: |
+      d /tmp/sftpgo_temp 0777 azuracast www-data - -
+
+
+- name: Apply tmpfiles
+  command: systemd-tmpfiles --create
 
 - name: Install SFTPGo Supervisord conf
   template:
