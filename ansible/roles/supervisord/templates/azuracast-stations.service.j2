@@ -1,0 +1,11 @@
+[Unit]
+Description=Start AzuraCast station processes after boot
+Requires=supervisord.service
+After=supervisord.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/azuracast-start-stations
+
+[Install]
+WantedBy=multi-user.target

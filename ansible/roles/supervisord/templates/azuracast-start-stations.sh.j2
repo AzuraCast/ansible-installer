@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Starts the station processes (Icecast, Liquidsoap) under supervisord.
+#
+# AzuraCast writes every station's supervisord program with autostart=false, so supervisord does
+# not start them by itself. Upstream's Docker image runs "supervisorctl start all" at container
+# start (util/docker/web/scripts/app_startup); this is the same step for this installation.
+# A station that is disabled or was never started has no supervisord config, so "all" only
+# covers the stations that should be running.
+
+# Wait (up to two minutes) for the services the stations call into.
+for _ in $(seq 1 60); do
+    if /usr/bin/supervisorctl status mariadb php-fpm nginx >/dev/null 2>&1; then
+        break
+    fi
+    sleep 2
+done
+
+exec /usr/bin/supervisorctl start all
