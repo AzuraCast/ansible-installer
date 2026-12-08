@@ -29,3 +29,16 @@
 - name: Pause for 30 seconds to allow all services to be initialized
   ansible.builtin.pause:
     seconds: 30
+
+# supervisord was just restarted, which leaves every station stopped (autostart=false).
+- name: Start the station processes
+  command: /usr/local/bin/azuracast-start-stations
+  register: services_start_stations
+  changed_when: false
+  failed_when: false
+  when: run == "second"
+
+- name: Station start result
+  debug:
+    msg: "{{ services_start_stations.stdout_lines | default([]) }}"
+  when: run == "second"

@@ -17,6 +17,10 @@
   file:
     path: "{{ tmp_base }}"
     state: absent
+  register: azuracast_config_clear_tmp
+  retries: 5
+  delay: 3
+  until: azuracast_config_clear_tmp is not failed
 
 - name: Clear www directory
   file:
@@ -75,6 +79,19 @@
     option: "APPLICATION_ENV"
     value: "{{ app_env }}"
     mode: 0644
+
+# AzuraCast reads {{ www_base }}/azuracast.env. The www directory was cleared above, so the file is
+# put back here; without it the update runs with default settings (and the wrong database password).
+- name: Restore the environment file into the www directory
+  copy:
+    src: "{{ app_base }}/azuracast.env"
+    dest: "{{ www_base }}/azuracast.env"
+    remote_src: true
+    force: false
+    owner: azuracast
+    group: www-data
+    mode: 0644
+  when: app_env == "production"
 
 - name: Set up environment file
   ini_file:

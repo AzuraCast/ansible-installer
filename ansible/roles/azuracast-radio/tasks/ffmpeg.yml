@@ -123,7 +123,8 @@
       - libssh-devel
 
       # Video encoders / decoders (enable when available)
-      - x264
+      # Only the x264 library is needed. The "x264" command-line tool is left out on purpose:
+      # it pulls in ffmpeg-libs and compat-ffmpeg6-libs, which block "dnf update".
       - x264-devel
       - x265
       - x265-devel
@@ -298,6 +299,14 @@
   debug: { var: cfg_flags }
 
 # ---------- Build ----------
+- name: Clean FFmpeg if already configured
+  shell: |
+    if [ -f config.h ] || [ -f ffbuild/config.mak ]; then
+      make distclean
+    fi
+  args:
+    chdir: "{{ ffmpeg_src_dir }}/ffmpeg-{{ ffmpeg_version }}"
+
 - name: Configure FFmpeg
   shell: |
     set -euo pipefail

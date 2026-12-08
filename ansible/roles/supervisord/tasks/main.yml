@@ -17,3 +17,30 @@
     state: stopped
   ignore_errors: true
   when: is_systemd == True
+
+# Station programs are written by AzuraCast with autostart=false, so nothing starts them when
+# supervisord starts. This script does (the services role calls it at the end of a run), and the
+# unit runs it once at boot.
+- name: Install the station start script
+  template:
+    src: azuracast-start-stations.sh.j2
+    dest: /usr/local/bin/azuracast-start-stations
+    owner: root
+    group: root
+    mode: 0755
+
+- name: Install the station start unit
+  template:
+    src: azuracast-stations.service.j2
+    dest: /etc/systemd/system/azuracast-stations.service
+    owner: root
+    group: root
+    mode: 0644
+  when: is_systemd == True
+
+- name: Enable the station start unit
+  systemd_service:
+    name: azuracast-stations
+    enabled: true
+    daemon_reload: true
+  when: is_systemd == True
